@@ -288,6 +288,7 @@
 
         async function handleUserMessage(text) {
             appendMessage('user', text);
+            const historyToSend = conversationHistory.slice(-4);
             conversationHistory.push({ role: 'user', text: text });
             showTypingIndicator();
 
@@ -295,13 +296,16 @@
             let usedAI = false;
 
             if (AI_API_URL && AI_API_URL.trim().length > 0) {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 15000);
                 try {
                     const response = await fetch(AI_API_URL, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
+                        signal: controller.signal,
                         body: JSON.stringify({
                             message: text,
-                            history: conversationHistory,
+                            history: historyToSend,
                             lang: getLang()
                         })
                     });
@@ -314,7 +318,9 @@
                         }
                     }
                 } catch (err) {
-                    console.warn("Fallo en backend de IA, usando base de conocimiento local:", err);
+                    console.warn("Fallo o tiempo excedido en backend de IA, usando base de conocimiento local:", err);
+                } finally {
+                    clearTimeout(timeoutId);
                 }
             }
 
